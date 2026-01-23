@@ -22,21 +22,133 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $division = isset($_POST['division']) ? $conn->real_escape_string($_POST['division']) : '';
     $earned_leave = isset($_POST['earned_leave']) ? (int)$_POST['earned_leave'] : 0;
     $enjoyed_leave = isset($_POST['enjoyed_leave']) ? (int)$_POST['enjoyed_leave'] : 0;
-    $period_service = isset($_POST['period_service']) ? $conn->real_escape_string($_POST['period_service']) : '';
     $special_order_no = isset($_POST['special_order_no']) ? $conn->real_escape_string($_POST['special_order_no']) : '';
+    
+    // Handle multiple periods of service with enhanced validation
+    $periods_service = isset($_POST['period_service']) ? $_POST['period_service'] : array();
+    $earned_leave_periods = isset($_POST['earned_leave_period']) ? $_POST['earned_leave_period'] : array();
+    $enjoyed_leave_periods = isset($_POST['enjoyed_leave_period']) ? $_POST['enjoyed_leave_period'] : array();
+    
+    // Validate periods array
+    if (empty($periods_service) || !is_array($periods_service)) {
+        $period_service_error = true;
+    } else {
+        // Filter out empty values and validate each period
+        $valid_periods = array();
+        foreach ($periods_service as $index => $period) {
+            $period = trim($period);
+            if (!empty($period)) {
+                // Validate period format (basic validation)
+                if (strlen($period) > 200) {
+                    $period_service_error = true;
+                    echo "<div class='alert alert-danger'>Error: Period of service entry is too long (max 200 characters per entry).</div>";
+                    break;
+                }
+                
+                // Check if corresponding earned and enjoyed values exist
+                $earned = isset($earned_leave_periods[$index]) ? (int)$earned_leave_periods[$index] : 0;
+                $enjoyed = isset($enjoyed_leave_periods[$index]) ? (int)$enjoyed_leave_periods[$index] : 0;
+                
+                $valid_periods[] = array(
+                    'period' => $period,
+                    'earned' => $earned,
+                    'enjoyed' => $enjoyed,
+                    'balance' => $earned - $enjoyed
+                );
+            }
+        }
+        
+        if (empty($valid_periods)) {
+            $period_service_error = true;
+        }
+    }
+
+    // Calculate total earned and enjoyed from periods
+    $total_earned = 0;
+    $total_enjoyed = 0;
+    foreach ($valid_periods as $period) {
+        $total_earned += $period['earned'];
+        $total_enjoyed += $period['enjoyed'];
+    }
 
     // Validate required fields
-    if (empty($name) || empty($school) || empty($employee_no) || empty($division) || empty($period_service)) {
+    if (empty($name) || empty($school) || empty($employee_no) || empty($division) || isset($period_service_error)) {
         echo "<div class='alert alert-danger'>Error: All required fields must be filled!</div>";
+        if (isset($period_service_error)) {
+            echo "<div class='alert alert-danger'>Error: At least one valid period of service with earned and enjoyed values is required.</div>";
+        }
     } else {
-        $sql = "INSERT INTO leave_forms (name, school, employee_no, division, special_order_no, earned_leave, enjoyed_leave, period_service, created_at) 
-                VALUES ('$name', '$school', '$employee_no', '$division', '$special_order_no', $earned_leave, $enjoyed_leave, '$period_service', NOW())";
-
-        if ($conn->query($sql) === TRUE) {
-            $last_id = $conn->insert_id;
-            echo "<div class='alert alert-success'>Leave form submitted successfully! Record ID: " . $last_id . "</div>";
+        // First, ensure the employee exists in the employees table
+        $check_employee = $conn->query("SELECT * FROM employees WHERE employee_no = '$employee_no'");
+        
+        if ($check_employee === FALSE) {
+            echo "<div class='alert alert-danger'>Error: Database query failed!</div>";
+        } elseif ($check_employee->num_rows == 0) {
+            // Employee doesn't exist, insert them first
+            $insert_employee = "INSERT INTO employees (name, employee_no, school, division, created_at) 
+                               VALUES ('$name', '$employee_no', '$school', '$division', NOW())";
+            
+            if ($conn->query($insert_employee) === TRUE) {
+                // Now insert the leave form
+                $sql = "INSERT INTO leave_forms (name, school, employee_no, division, special_order_no, earned_leave, enjoyed_leave, created_at) 
+                        VALUES ('$name', '$school', '$employee_no', '$division', '$special_order_no', $total_earned, $total_enjoyed, NOW())";
+                
+                if ($conn->query($sql) === TRUE) {
+                    $leave_form_id = $conn->insert_id;
+                    
+                    // Insert multiple period service records
+                    $period_insert_success = true;
+                    foreach ($valid_periods as $period_data) {
+                        $period_sql = "INSERT INTO period_services (leave_form_id, period_service, earned_leave, enjoyed_leave, balance, special_order_no, created_at) 
+                                     VALUES ($leave_form_id, '" . $conn->real_escape_string($period_data['period']) . "', " . $period_data['earned'] . ", " . $period_data['enjoyed'] . ", " . $period_data['balance'] . ", '" . $conn->real_escape_string($special_order_no) . "', NOW())";
+                        
+                        if (!$conn->query($period_sql)) {
+                            $period_insert_success = false;
+                            echo "<div class='alert alert-danger'>Error inserting period service: " . htmlspecialchars($conn->error) . "</div>";
+                            break;
+                        }
+                    }
+                    
+                    if ($period_insert_success) {
+                        echo "<div class='alert alert-success'>Leave form submitted successfully! Record ID: " . $leave_form_id . " with " . count($valid_periods) . " period(s) of service.</div>";
+                    } else {
+                        echo "<div class='alert alert-danger'>Error: Some period services could not be inserted.</div>";
+                    }
+                } else {
+                    echo "<div class='alert alert-danger'>Error: " . htmlspecialchars($conn->error) . "</div>";
+                }
+            } else {
+                echo "<div class='alert alert-danger'>Error: " . htmlspecialchars($conn->error) . "</div>";
+            }
         } else {
-            echo "<div class='alert alert-danger'>Error: " . htmlspecialchars($conn->error) . "</div>";
+            // Employee exists, insert leave form directly
+            $sql = "INSERT INTO leave_forms (name, school, employee_no, division, special_order_no, earned_leave, enjoyed_leave, created_at) 
+                    VALUES ('$name', '$school', '$employee_no', '$division', '$special_order_no', $total_earned, $total_enjoyed, NOW())";
+            
+            if ($conn->query($sql) === TRUE) {
+                $leave_form_id = $conn->insert_id;
+                
+                // Insert multiple period service records
+                $period_insert_success = true;
+                foreach ($valid_periods as $period_data) {
+                    $period_sql = "INSERT INTO period_services (leave_form_id, period_service, earned_leave, enjoyed_leave, balance, special_order_no, created_at) 
+                                 VALUES ($leave_form_id, '" . $conn->real_escape_string($period_data['period']) . "', " . $period_data['earned'] . ", " . $period_data['enjoyed'] . ", " . $period_data['balance'] . ", '" . $conn->real_escape_string($special_order_no) . "', NOW())";
+                    
+                    if (!$conn->query($period_sql)) {
+                        $period_insert_success = false;
+                        echo "<div class='alert alert-danger'>Error inserting period service: " . htmlspecialchars($conn->error) . "</div>";
+                        break;
+                    }
+                }
+                
+                if ($period_insert_success) {
+                    echo "<div class='alert alert-success'>Leave form submitted successfully! Record ID: " . $leave_form_id . " with " . count($valid_periods) . " period(s) of service.</div>";
+                } else {
+                    echo "<div class='alert alert-danger'>Error: Some period services could not be inserted.</div>";
+                }
+            } else {
+                echo "<div class='alert alert-danger'>Error: " . htmlspecialchars($conn->error) . "</div>";
+            }
         }
     }
 }
@@ -67,8 +179,17 @@ if (isset($_GET['filter_division'])) {
         <!-- Header -->
         <div class="header">
             <div class="header-content">
-                <h1>Leave Management System</h1>
-                <p>Employee Leave Request & Tracking</p>
+                <div class="logo-area">
+                    <div class="logo-placeholder">
+                        <!-- Logo can be placed here -->
+                        <img src="logo.png" alt="DepEd Logo" class="logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                        <div class="logo-fallback">🏛️</div>
+                    </div>
+                </div>
+                <div class="header-text">
+                    <h1>Leave Management System</h1>
+                    <p>Employee Leave Request & Tracking</p>
+                </div>
             </div>
         </div>
 
@@ -126,10 +247,18 @@ if (isset($_GET['filter_division'])) {
                         <input type="number" id="enjoyed_leave" name="enjoyed_leave" required placeholder="0" min="0">
                     </div>
 
-                    <!-- Period of Service Field -->
+                    <!-- Period of Service Fields -->
                     <div class="form-group">
-                        <label for="period_service">Period of Service *</label>
-                        <input type="text" id="period_service" name="period_service" required placeholder="e.g., 2 years 3 months">
+                        <label>Period of Service *</label>
+                        <div id="periods-container">
+                            <div class="period-row">
+                                <input type="text" name="period_service[]" required placeholder="e.g., 2 years 3 months" maxlength="200">
+                                <input type="number" name="earned_leave_period[]" placeholder="Earned" min="0" style="width: 100px;">
+                                <input type="number" name="enjoyed_leave_period[]" placeholder="Enjoyed" min="0" style="width: 100px;">
+                                <button type="button" class="btn btn-add" onclick="addPeriodField()">+</button>
+                            </div>
+                        </div>
+                        <small>Add multiple periods of service by clicking the + button. Each period can have its own earned/enjoyed leave values.</small>
                     </div>
 
                     <!-- Submit Button -->
@@ -200,5 +329,144 @@ if (isset($_GET['filter_division'])) {
             </div>
         </div>
     </div>
+
+    <script>
+        let periodCount = 1; // Track number of period fields
+        
+        function addPeriodField() {
+            const container = document.getElementById('periods-container');
+            const periodRow = document.createElement('div');
+            periodRow.className = 'period-row';
+            
+            // Create unique IDs for this period field
+            const periodId = `period_${periodCount++}`;
+            const earnedId = `earned_${periodCount}`;
+            const enjoyedId = `enjoyed_${periodCount}`;
+            
+            periodRow.innerHTML = `
+                <input type="text" 
+                       name="period_service[]" 
+                       id="${periodId}"
+                       required 
+                       placeholder="e.g., 2 years 3 months"
+                       maxlength="200"
+                       oninput="validatePeriodField(this)">
+                <input type="number" 
+                       name="earned_leave_period[]" 
+                       id="${earnedId}"
+                       placeholder="Earned" 
+                       min="0" 
+                       style="width: 100px;"
+                       oninput="calculateBalance()">
+                <input type="number" 
+                       name="enjoyed_leave_period[]" 
+                       id="${enjoyedId}"
+                       placeholder="Enjoyed" 
+                       min="0" 
+                       style="width: 100px;"
+                       oninput="calculateBalance()">
+                <button type="button" class="btn btn-remove" onclick="removePeriodField(this)" title="Remove this period">-</button>
+            `;
+            container.appendChild(periodRow);
+            
+            // Focus on the new period field
+            document.getElementById(periodId).focus();
+        }
+
+        function removePeriodField(button) {
+            const container = document.getElementById('periods-container');
+            if (container.children.length > 1) {
+                // Add fade out effect
+                const row = button.parentElement;
+                row.style.opacity = '0.5';
+                row.style.transition = 'opacity 0.3s';
+                
+                setTimeout(() => {
+                    row.remove();
+                    calculateBalance(); // Recalculate totals
+                }, 300);
+            } else {
+                alert('At least one period of service is required.');
+            }
+        }
+        
+        function validatePeriodField(field) {
+            // Basic validation feedback
+            if (field.value.trim().length > 0) {
+                field.style.borderColor = '#27ae60'; // Green for valid
+            } else {
+                field.style.borderColor = '#bdc3c7'; // Default color
+            }
+        }
+        
+        function calculateBalance() {
+            let totalEarned = 0;
+            let totalEnjoyed = 0;
+            
+            const earnedFields = document.querySelectorAll('input[name="earned_leave_period[]"]');
+            const enjoyedFields = document.querySelectorAll('input[name="enjoyed_leave_period[]"]');
+            
+            earnedFields.forEach(field => {
+                totalEarned += parseInt(field.value) || 0;
+            });
+            
+            enjoyedFields.forEach(field => {
+                totalEnjoyed += parseInt(field.value) || 0;
+            });
+            
+            // Update the main earned/enjoyed fields
+            const mainEarned = document.getElementById('earned_leave');
+            const mainEnjoyed = document.getElementById('enjoyed_leave');
+            
+            if (mainEarned) mainEarned.value = totalEarned;
+            if (mainEnjoyed) mainEnjoyed.value = totalEnjoyed;
+        }
+        
+        // Validate form before submission
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.querySelector('.leave-form');
+            if (form) {
+                form.addEventListener('submit', function(e) {
+                    const periodFields = document.querySelectorAll('input[name="period_service[]"]');
+                    const earnedFields = document.querySelectorAll('input[name="earned_leave_period[]"]');
+                    const enjoyedFields = document.querySelectorAll('input[name="enjoyed_leave_period[]"]');
+                    
+                    let hasValidPeriod = false;
+                    let allFieldsValid = true;
+                    
+                    periodFields.forEach((field, index) => {
+                        if (field.value.trim().length > 0) {
+                            hasValidPeriod = true;
+                            
+                            // Check if corresponding earned and enjoyed fields have values
+                            const earnedValue = earnedFields[index] ? earnedFields[index].value : '';
+                            const enjoyedValue = enjoyedFields[index] ? enjoyedFields[index].value : '';
+                            
+                            if (earnedValue === '' || enjoyedValue === '') {
+                                allFieldsValid = false;
+                                alert('Please enter both earned and enjoyed leave values for each period.');
+                                e.preventDefault();
+                                return false;
+                            }
+                        }
+                    });
+                    
+                    if (!hasValidPeriod) {
+                        e.preventDefault();
+                        alert('Please enter at least one period of service.');
+                        return false;
+                    }
+                    
+                    if (!allFieldsValid) {
+                        e.preventDefault();
+                        return false;
+                    }
+                });
+            }
+            
+            // Initialize balance calculation
+            calculateBalance();
+        });
+    </script>
 </body>
 </html>

@@ -23,7 +23,6 @@ CREATE TABLE IF NOT EXISTS leave_forms (
     special_order_no VARCHAR(100),
     earned_leave INT DEFAULT 0,
     enjoyed_leave INT DEFAULT 0,
-    period_service VARCHAR(100),
     status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -31,6 +30,20 @@ CREATE TABLE IF NOT EXISTS leave_forms (
     INDEX idx_division (division),
     INDEX idx_status (status),
     INDEX idx_created_at (created_at)
+);
+
+-- Create Period Service Table
+CREATE TABLE IF NOT EXISTS period_services (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    leave_form_id INT NOT NULL,
+    period_service VARCHAR(200) NOT NULL,
+    earned_leave INT DEFAULT 0,
+    enjoyed_leave INT DEFAULT 0,
+    balance INT DEFAULT 0,
+    special_order_no VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (leave_form_id) REFERENCES leave_forms(id) ON DELETE CASCADE,
+    INDEX idx_leave_form_id (leave_form_id)
 );
 
 -- Create Divisions Table

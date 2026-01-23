@@ -35,10 +35,67 @@ body {
 }
 
 /* ===========================
+   Period of Service Fields
+   =========================== */
+#periods-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.period-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.period-row input[type="text"] {
+    flex: 2;
+    min-width: 200px;
+}
+
+.period-row input[type="number"] {
+    flex: 0 0 100px;
+    min-width: 100px;
+}
+
+.btn-add, .btn-remove {
+    width: 35px;
+    height: 35px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: bold;
+    transition: all 0.3s ease;
+}
+
+.btn-add {
+    background-color: var(--success-color);
+    color: var(--white);
+}
+
+.btn-add:hover {
+    background-color: #229954;
+    transform: scale(1.05);
+}
+
+.btn-remove {
+    background-color: var(--danger-color);
+    color: var(--white);
+}
+
+.btn-remove:hover {
+    background-color: #c0392b;
+    transform: scale(1.05);
+}
+
+/* ===========================
    Container & Layout
    =========================== */
 .container {
-    max-width: 1200px;
+    max-width: 1500px;
     margin: 0 auto;
     padding: 0 15px;
 }
@@ -59,6 +116,46 @@ body {
     padding: 40px 0;
     margin-bottom: 30px;
     box-shadow: var(--shadow-lg);
+}
+
+.header-content {
+    display: flex;
+    align-items: center;
+    gap: 30px;
+    padding-left: 20px;
+}
+
+.logo-area {
+    flex-shrink: 0;
+}
+
+.logo-placeholder {
+    width: 80px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(10px);
+}
+
+.logo {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.logo-fallback {
+    font-size: 2.5rem;
+    display: none;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.header-text {
+    flex: 1;
 }
 
 .header-content h1 {
@@ -298,6 +395,26 @@ body {
 }
 
 @media (max-width: 768px) {
+    .header-content {
+        flex-direction: column;
+        text-align: center;
+        gap: 20px;
+    }
+    
+    .logo-placeholder {
+        width: 60px;
+        height: 60px;
+    }
+    
+    .logo {
+        width: 45px;
+        height: 45px;
+    }
+    
+    .logo-fallback {
+        font-size: 2rem;
+    }
+    
     .header-content h1 {
         font-size: 1.8rem;
     }
@@ -341,6 +458,24 @@ body {
 
     .header {
         padding: 25px 0;
+    }
+    
+    .header-content {
+        gap: 15px;
+    }
+    
+    .logo-placeholder {
+        width: 50px;
+        height: 50px;
+    }
+    
+    .logo {
+        width: 35px;
+        height: 35px;
+    }
+    
+    .logo-fallback {
+        font-size: 1.5rem;
     }
 
     .header-content h1 {

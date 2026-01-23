@@ -66,11 +66,11 @@ function generateSimpleDOCX($record) {
     
     // Create ZIP file (DOCX is a ZIP file)
     $filename = "leave_certification_" . $record['employee_no'] . "_" . date('Y-m-d') . ".docx";
-    $temp_dir = sys_get_temp_dir() . '/docx_' . uniqid();
-    mkdir($temp_dir);
-    mkdir($temp_dir . '/word');
-    mkdir($temp_dir . '/_rels');
-    mkdir($temp_dir . '/word/_rels');
+    $temp_dir = dirname(__FILE__) . '/temp_docx_' . uniqid();
+    @mkdir($temp_dir);
+    @mkdir($temp_dir . '/word');
+    @mkdir($temp_dir . '/_rels');
+    @mkdir($temp_dir . '/word/_rels');
     
     // Create document.xml with content
     $document_xml = createDocumentXML($record, $balance);
@@ -241,6 +241,330 @@ function createZipFile($source, $destination) {
     }
     
     return $zip->close();
+}
+
+/**
+ * Get all leave records for a given employee
+ */
+function getEmployeeLeaveRecords($conn, $employee_no) {
+    $records = [];
+    $sql = "SELECT ps.*, lf.name, lf.school, lf.division 
+            FROM period_services ps 
+            JOIN leave_forms lf ON ps.leave_form_id = lf.id 
+            WHERE lf.employee_no = ? 
+            ORDER BY ps.created_at ASC";
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("s", $employee_no);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    while ($row = $result->fetch_assoc()) {
+        $records[] = $row;
+    }
+    $stmt->close();
+    return $records;
+}
+
+/**
+ * Generate PDF content from leave records using TCPDF
+ */
+function generatePDFContent($employee_name, $employee_school, $leave_records) {
+    // Check if TCPDF is available
+    if (!class_exists('TCPDF')) {
+        // Try to include TCPDF if it exists in common locations
+        $tcpdf_paths = [
+            '../vendor/tecnickcom/tcpdf/tcpdf.php',
+            'vendor/tecnickcom/tcpdf/tcpdf.php',
+            '../tcpdf/tcpdf.php',
+            'tcpdf/tcpdf.php',
+            '/usr/share/php/tcpdf/tcpdf.php'
+        ];
+        
+        $tcpdf_loaded = false;
+        foreach ($tcpdf_paths as $path) {
+            if (file_exists($path)) {
+                require_once($path);
+                $tcpdf_loaded = true;
+                break;
+            }
+        }
+        
+        if (!$tcpdf_loaded) {
+            // Fallback to HTML-based PDF generation
+            return generateHTMLPDF($employee_name, $employee_school, $leave_records);
+        }
+    }
+    
+    // Create new PDF document
+    $pdf = new TCPDF(PDF_PAGE_ORIENTATION, PDF_UNIT, PDF_PAGE_FORMAT, true, 'UTF-8', false);
+    
+    // Set document information
+    $pdf->SetCreator('Leave Management System');
+    $pdf->SetAuthor('DepED Cabuyao');
+    $pdf->SetTitle('Leave Certification');
+    
+    // Remove default header/footer
+    $pdf->setPrintHeader(false);
+    $pdf->setPrintFooter(false);
+    
+    // Set margins
+    $pdf->SetMargins(15, 15, 15);
+    
+    // Add a page
+    $pdf->AddPage();
+    
+    // Set font
+    $pdf->SetFont('times', '', 12);
+    
+    // Add header content
+    $pdf->Cell(0, 8, 'Republic of the Philippines', 0, 1, 'C');
+    $pdf->Cell(0, 8, 'Department of Education', 0, 1, 'C');
+    $pdf->SetFont('times', 'B', 12);
+    $pdf->Cell(0, 8, 'REGION IV-A CALABARZON', 0, 1, 'C');
+    $pdf->SetFont('times', '', 12);
+    $pdf->Cell(0, 8, 'CITY SCHOOLS DIVISION OF CABUYAO', 0, 1, 'C');
+    $pdf->Ln(10);
+    
+    // Certification title
+    $pdf->SetFont('times', 'B', 16);
+    $pdf->Cell(0, 10, 'CERTIFICATION', 0, 1, 'C');
+    $pdf->Ln(10);
+    
+    // Calculate totals
+    $total_earned = 0;
+    $total_enjoyed = 0;
+    foreach ($leave_records as $record) {
+        $total_earned += $record['earned_leave'];
+        $total_enjoyed += $record['enjoyed_leave'];
+    }
+    $balance = $total_earned - $total_enjoyed;
+    
+    // Certification text
+    $pdf->SetFont('times', '', 12);
+    $certification_text = "This is to certify that as per records filed in this office, " . 
+                         strtoupper($employee_name) . ", Teacher I of " . $employee_school . 
+                         " has " . $balance . " unused service credits as of this date.";
+    
+    $pdf->MultiCell(0, 8, $certification_text, 0, 'J');
+    $pdf->Ln(10);
+    
+    // Create table header
+    $pdf->SetFont('times', 'B', 10);
+    $pdf->Cell(50, 8, 'Special Order Number', 1, 0, 'C');
+    $pdf->Cell(50, 8, 'Period of Service', 1, 0, 'C');
+    $pdf->Cell(45, 8, 'Total Number of Days', 1, 0, 'C');
+    $pdf->Ln();
+    
+    $pdf->Cell(100, 8, '', 0, 0, 'C');
+    $pdf->SetFont('times', 'B', 10);
+    $pdf->Cell(22, 8, 'Earned', 1, 0, 'C');
+    $pdf->Cell(23, 8, 'Enjoyed', 1, 0, 'C');
+    $pdf->Ln();
+    
+    // Table data rows
+    $pdf->SetFont('times', '', 10);
+    foreach ($leave_records as $record) {
+        $pdf->Cell(50, 8, $record['special_order_no'], 1, 0, 'C');
+        $pdf->Cell(50, 8, $record['period_service'], 1, 0, 'C');
+        $pdf->Cell(22, 8, $record['earned_leave'], 1, 0, 'C');
+        $pdf->Cell(23, 8, $record['enjoyed_leave'], 1, 0, 'C');
+        $pdf->Ln();
+    }
+    
+    // Total row
+    $pdf->SetFont('times', 'B', 10);
+    $pdf->Cell(50, 8, 'TOTAL', 1, 0, 'C');
+    $pdf->Cell(50, 8, '', 1, 0, 'C');
+    $pdf->Cell(22, 8, $total_earned, 1, 0, 'C');
+    $pdf->Cell(23, 8, $total_enjoyed, 1, 0, 'C');
+    $pdf->Ln();
+    
+    // Balance row
+    $pdf->Cell(100, 8, 'Balance', 1, 0, 'C');
+    $pdf->Cell(45, 8, $balance, 1, 0, 'C');
+    $pdf->Ln(20);
+    
+    // Issue date and certification - aligned to the right
+    $pdf->SetFont('times', '', 12);
+    $pdf->Cell(0, 8, 'Issued this ' . date('jS \d\a\y \o\f F Y') . ' for whatever legal purposes it may serve her.', 0, 1, 'R');
+    $pdf->Ln(5);
+    
+    $pdf->Cell(0, 8, 'Certified Correct:', 0, 1, 'R');
+    $pdf->Cell(0, 8, 'For the Schools Division Superintendent:', 0, 1, 'R');
+    $pdf->Ln(20);
+    
+    $pdf->SetFont('times', 'B', 12);
+    $pdf->Cell(0, 8, 'JHOANNA M. MANZANERO', 0, 1, 'R');
+    $pdf->SetFont('times', '', 12);
+    $pdf->Cell(0, 8, 'Administrative Officer IV', 0, 1, 'R');
+    $pdf->Ln(15);
+    
+    // Reference number and contact info
+    $pdf->SetFont('times', '', 9);
+    $pdf->Cell(0, 5, 'Reference No.: 2026-0122-36-OSDS-PEU SAB', 0, 1, 'C');
+    $pdf->Ln(5);
+    
+    // Contact information
+    $pdf->SetFont('times', '', 8);
+    $pdf->Cell(0, 4, 'DepED Cabuyao Enterprise Park, Brgy. Banay-Banay, Cabuyao City, Laguna 4025', 0, 1, 'C');
+    $pdf->Cell(0, 4, 'Tel. Nos.: (049) 531-4905 / 0919-842-6035 / 0917-628-4756', 0, 1, 'C');
+    $pdf->Cell(0, 4, 'Email Address: cabuyao@deped.gov.ph', 0, 1, 'C');
+    $pdf->Cell(0, 4, 'Website: www.depedcabuyao.com', 0, 1, 'C');
+    
+    return $pdf;
+}
+
+/**
+ * Fallback HTML-based PDF generation
+ */
+function generateHTMLPDF($employee_name, $employee_school, $leave_records) {
+    // Calculate totals
+    $total_earned = 0;
+    $total_enjoyed = 0;
+    foreach ($leave_records as $record) {
+        $total_earned += $record['earned_leave'];
+        $total_enjoyed += $record['enjoyed_leave'];
+    }
+    $balance = $total_earned - $total_enjoyed;
+    $current_date = date('jS \d\a\y \o\f F Y');
+    
+    // Generate table rows
+    $table_rows = '';
+    foreach ($leave_records as $record) {
+        $record_balance = $record['earned_leave'] - $record['enjoyed_leave'];
+        $table_rows .= <<<HTML
+        <tr>
+            <td>{$record['special_order_no']}</td>
+            <td>{$record['period_service']}</td>
+            <td>{$record['earned_leave']}</td>
+            <td>{$record['enjoyed_leave']}</td>
+            <td>{$record_balance}</td>
+        </tr>
+HTML;
+    }
+    
+    $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Leave Certification</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .header { text-align: center; margin-bottom: 30px; }
+        .title { font-size: 16px; font-weight: bold; margin: 10px 0; }
+        .certification { text-align: center; font-size: 18px; font-weight: bold; margin: 30px 0; }
+        .content { text-align: justify; margin: 20px 0; line-height: 1.6; }
+        .table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        .table th, .table td { border: 1px solid #000; padding: 8px; text-align: center; }
+        .table th { background-color: #f0f0f0; font-weight: bold; }
+        .footer { margin-top: 40px; }
+        .signature { margin-top: 30px; }
+        @media print { body { margin: 20px; } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>Republic of the Philippines</div>
+        <div>Department of Education</div>
+        <div class="title">REGION IV-A CALABARZON</div>
+        <div>CITY SCHOOLS DIVISION OF CABUYAO</div>
+    </div>
+    
+    <div class="certification">CERTIFICATION</div>
+    
+    <div class="content">
+        This is to certify that as per records filed in this office, 
+        <strong>{$employee_name}, Teacher I of {$employee_school}</strong> 
+        has {$balance} unused service credits as of this date.
+    </div>
+    
+    <table class="table">
+        <tr>
+            <th>Special Order Number</th>
+            <th>Period of Service</th>
+            <th colspan="2">Total Number of Days</th>
+            <th>Balance</th>
+        </tr>
+        <tr>
+            <th colspan="2"></th>
+            <th>Earned</th>
+            <th>Enjoyed</th>
+            <th></th>
+        </tr>
+        {$table_rows}
+        <tr>
+            <td><strong>TOTAL</strong></td>
+            <td></td>
+            <td><strong>{$total_earned}</strong></td>
+            <td><strong>{$total_enjoyed}</strong></td>
+            <td><strong>{$balance}</strong></td>
+        </tr>
+    </table>
+    
+    <div style="text-align: right;">
+        <p>Issued this {$current_date} for whatever legal purposes it may serve her.</p>
+        <p>Certified Correct:</p>
+        <p>For the Schools Division Superintendent:</p>
+        
+        <div class="signature" style="display: inline-block; text-align: center;">
+            <p><strong>JHOANNA M. MANZANERO</strong></p>
+            <p>Administrative Officer IV</p>
+        </div>
+    </div>    
+        <p style="text-align: center; font-size: 9px; margin-top: 20px;">
+            Reference No.: 2026-0122-36-OSDS-PEU SAB
+        </p>
+        <p style="text-align: center; font-size: 8px;">
+            DepED Cabuyao Enterprise Park, Brgy. Banay-Banay, Cabuyao City, Laguna 4025<br>
+            Tel. Nos.: (049) 531-4905 / 0919-842-6035 / 0917-628-4756<br>
+            Email Address: cabuyao@deped.gov.ph<br>
+            Website: www.depedcabuyao.com
+        </p>
+    </div>
+</body>
+</html>
+HTML;
+    
+    // Output HTML with print-friendly headers
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: attachment; filename="leave_certification_' . $leave_records[0]['employee_no'] . '_' . date('Y-m-d') . '.pdf"');
+    
+    // Try to use a simple HTML to PDF conversion if available
+    if (class_exists('DomPDF')) {
+        $dompdf = new DomPDF();
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+        $dompdf->stream();
+    } else {
+        // Fallback: output as HTML with print dialog
+        echo '<script>window.print();</script>';
+        echo $html;
+    }
+    exit;
+}
+
+/**
+ * Export leave record to PDF file
+ */
+function exportLeaveToPDF($conn, $employee_no) {
+    // Get all leave records for the employee
+    $leave_records = getEmployeeLeaveRecords($conn, $employee_no);
+    
+    if (empty($leave_records)) {
+        die("No leave records found for employee.");
+    }
+    
+    // Get employee info from first record
+    $employee_name = $leave_records[0]['name'];
+    $employee_school = $leave_records[0]['school'];
+    
+    $pdf = generatePDFContent($employee_name, $employee_school, $leave_records);
+    $filename = "leave_certification_" . $employee_no . "_" . date('Y-m-d') . ".pdf";
+    
+    // Close and output PDF document
+    $pdf->Output($filename, 'D');
+    exit;
 }
 
 function deleteDirectory($dir) {
