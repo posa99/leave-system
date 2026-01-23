@@ -252,7 +252,7 @@ if (isset($_GET['filter_division'])) {
                         <label>Period of Service *</label>
                         <div id="periods-container">
                             <div class="period-row">
-                                <input type="text" name="period_service[]" required placeholder="e.g., 2 years 3 months" maxlength="200">
+                                <input type="text" name="period_service[]" required placeholder="December 25, 2025" maxlength="200">
                                 <input type="number" name="earned_leave_period[]" placeholder="Earned" min="0" style="width: 100px;">
                                 <input type="number" name="enjoyed_leave_period[]" placeholder="Enjoyed" min="0" style="width: 100px;">
                                 <button type="button" class="btn btn-add" onclick="addPeriodField()">+</button>
@@ -348,7 +348,7 @@ if (isset($_GET['filter_division'])) {
                        name="period_service[]" 
                        id="${periodId}"
                        required 
-                       placeholder="e.g., 2 years 3 months"
+                       placeholder="December 25, 2025"
                        maxlength="200"
                        oninput="validatePeriodField(this)">
                 <input type="number" 
