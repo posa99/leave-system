@@ -267,7 +267,6 @@ function displayHTMLReport($record, $employee_records, $total_earned, $total_enj
             <!-- Report Logo -->
             <div class="report-logo-container">
                 <div class="report-logo-placeholder">
-                    <img src="logo.png" alt="DepEd Logo" class="report-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
                     <div class="report-logo-fallback">🏛️</div>
                 </div>
             </div>

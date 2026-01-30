@@ -22,7 +22,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $division = isset($_POST['division']) ? $conn->real_escape_string($_POST['division']) : '';
     $earned_leave = isset($_POST['earned_leave']) ? (int)$_POST['earned_leave'] : 0;
     $enjoyed_leave = isset($_POST['enjoyed_leave']) ? (int)$_POST['enjoyed_leave'] : 0;
-    $special_order_no = isset($_POST['special_order_no']) ? $conn->real_escape_string($_POST['special_order_no']) : '';
+    // Auto-generate special order number based on current date (day-year format)
+$current_date = new DateTime();
+$day_of_year = $current_date->format('z') + 1; // Day of year (1-366)
+$year = $current_date->format('Y');
+$special_order_no = sprintf("%03d-%s", $day_of_year, $year);
     
     // Handle multiple periods of service with enhanced validation
     $periods_service = isset($_POST['period_service']) ? $_POST['period_service'] : array();
@@ -98,21 +102,165 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     
                     // Insert multiple period service records
                     $period_insert_success = true;
+                    $period_counter = 1;
                     foreach ($valid_periods as $period_data) {
+                        // Generate unique special order number for each period
+                        $current_date = new DateTime();
+                        $day_of_year = $current_date->format('z') + 1;
+                        $year = $current_date->format('Y');
+                        $period_special_order_no = sprintf("%03d-%s-%d", $day_of_year, $year, $period_counter);
+                        
                         $period_sql = "INSERT INTO period_services (leave_form_id, period_service, earned_leave, enjoyed_leave, balance, special_order_no, created_at) 
-                                     VALUES ($leave_form_id, '" . $conn->real_escape_string($period_data['period']) . "', " . $period_data['earned'] . ", " . $period_data['enjoyed'] . ", " . $period_data['balance'] . ", '" . $conn->real_escape_string($special_order_no) . "', NOW())";
+                                     VALUES ($leave_form_id, '" . $conn->real_escape_string($period_data['period']) . "', " . $period_data['earned'] . ", " . $period_data['enjoyed'] . ", " . $period_data['balance'] . ", '" . $conn->real_escape_string($period_special_order_no) . "', NOW())";
                         
                         if (!$conn->query($period_sql)) {
                             $period_insert_success = false;
                             echo "<div class='alert alert-danger'>Error inserting period service: " . htmlspecialchars($conn->error) . "</div>";
                             break;
                         }
+                        $period_counter++;
                     }
                     
                     if ($period_insert_success) {
-                        echo "<div class='alert alert-success'>Leave form submitted successfully! Record ID: " . $leave_form_id . " with " . count($valid_periods) . " period(s) of service.</div>";
+                        echo "<script>
+                            console.log('SUCCESS: Form submitted, creating modal popup...');
+                            (function() {
+                                function showPopup() {
+                                    console.log('showPopup() called, document.body:', document.body);
+                                    
+                                    // Create overlay
+                                    var overlay = document.createElement('div');
+                                    overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 99998; display: flex; align-items: center; justify-content: center;';
+                                    
+                                    // Create modal popup
+                                    var popup = document.createElement('div');
+                                    popup.style.cssText = 'background: white; border-radius: 12px; padding: 30px; max-width: 500px; width: 90%; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); z-index: 99999; position: relative; animation: modalSlideIn 0.3s ease-out;';
+                                    
+                                    popup.innerHTML = 
+                                        '<div style=\"text-align: center;\">' +
+                                            '<div style=\"width: 60px; height: 60px; background: linear-gradient(135deg, #28a745 0%, #20c997 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px auto;\">' +
+                                                '<span style=\"color: white; font-size: 30px;\">✓</span>' +
+                                            '</div>' +
+                                            '<h2 style=\"color: #28a745; margin: 0 0 15px 0; font-size: 24px;\">Success!</h2>' +
+                                            '<p style=\"color: #333; margin: 0 0 10px 0; font-size: 16px; line-height: 1.5;\">Leave form submitted successfully!</p>' +
+                                            '<p style=\"color: #666; margin: 0 0 25px 0; font-size: 14px;\">Record ID: " . $leave_form_id . " with " . count($valid_periods) . " period(s) of service.</p>' +
+                                            '<button onclick=\"this.closest(\\'div\\').parentElement.remove()\" style=\"background: linear-gradient(135deg, #28a745 0%, #20c997 100%); color: white; border: none; padding: 12px 30px; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: 600;\">OK</button>' +
+                                        '</div>';
+                                    
+                                    // Add animation styles
+                                    var style = document.createElement('style');
+                                    style.textContent = 
+                                        '@keyframes modalSlideIn {' +
+                                            'from {' +
+                                                'opacity: 0;' +
+                                                'transform: translate(-50%, -50%) scale(0.8);' +
+                                            '}' +
+                                            'to {' +
+                                                'opacity: 1;' +
+                                                'transform: translate(-50%, -50%) scale(1);' +
+                                            '}' +
+                                        '}';
+                                    document.head.appendChild(style);
+                                    
+                                    console.log('Created modal elements');
+                                    overlay.appendChild(popup);
+                                    document.body.appendChild(overlay);
+                                    console.log('Modal popup added to body');
+                                    
+                                    // Auto-remove after 5 seconds
+                                    setTimeout(function() {
+                                        console.log('Auto-removing modal...');
+                                        if (overlay.parentElement) {
+                                            overlay.remove();
+                                            console.log('Modal removed');
+                                        }
+                                    }, 5000);
+                                    
+                                    // Close on overlay click
+                                    overlay.addEventListener('click', function(e) {
+                                        if (e.target === overlay) {
+                                            overlay.remove();
+                                        }
+                                    });
+                                }
+                                
+                                if (document.body) {
+                                    console.log('Document body exists, showing modal immediately');
+                                    showPopup();
+                                } else {
+                                    console.log('Document body not ready, waiting for DOMContentLoaded');
+                                    document.addEventListener('DOMContentLoaded', function() {
+                                        console.log('DOMContentLoaded fired, showing modal');
+                                        showPopup();
+                                    });
+                                }
+                            })();
+                        </script>";
                     } else {
-                        echo "<div class='alert alert-danger'>Error: Some period services could not be inserted.</div>";
+                        echo "<script>
+                            console.log('ERROR: Form submission failed, creating error modal...');
+                            (function() {
+                                function showErrorPopup() {
+                                    console.log('showErrorPopup() called');
+                                    
+                                    // Create overlay
+                                    var overlay = document.createElement('div');
+                                    overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 99998; display: flex; align-items: center; justify-content: center;';
+                                    
+                                    // Create modal popup
+                                    var popup = document.createElement('div');
+                                    popup.style.cssText = 'background: white; border-radius: 12px; padding: 30px; max-width: 500px; width: 90%; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); z-index: 99999; position: relative; animation: modalSlideIn 0.3s ease-out;';
+                                    
+                                    popup.innerHTML = 
+                                        '<div style=\"text-align: center;\">' +
+                                            '<div style=\"width: 60px; height: 60px; background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px auto;\">' +
+                                                '<span style=\"color: white; font-size: 30px;\">✕</span>' +
+                                            '</div>' +
+                                            '<h2 style=\"color: #dc3545; margin: 0 0 15px 0; font-size: 24px;\">Error!</h2>' +
+                                            '<p style=\"color: #333; margin: 0 0 25px 0; font-size: 16px; line-height: 1.5;\">Some period services could not be inserted.</p>' +
+                                            '<button onclick=\"this.closest(\\'div\\').parentElement.remove()\" style=\"background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%); color: white; border: none; padding: 12px 30px; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: 600;\">OK</button>' +
+                                        '</div>';
+                                    
+                                    // Add animation styles
+                                    var style = document.createElement('style');
+                                    style.textContent = 
+                                        '@keyframes modalSlideIn {' +
+                                            'from {' +
+                                                'opacity: 0;' +
+                                                'transform: translate(-50%, -50%) scale(0.8);' +
+                                            '}' +
+                                            'to {' +
+                                                'opacity: 1;' +
+                                                'transform: translate(-50%, -50%) scale(1);' +
+                                            '}' +
+                                        '}';
+                                    document.head.appendChild(style);
+                                    
+                                    overlay.appendChild(popup);
+                                    document.body.appendChild(overlay);
+                                    
+                                    // Auto-remove after 7 seconds
+                                    setTimeout(function() {
+                                        if (overlay.parentElement) {
+                                            overlay.remove();
+                                        }
+                                    }, 7000);
+                                    
+                                    // Close on overlay click
+                                    overlay.addEventListener('click', function(e) {
+                                        if (e.target === overlay) {
+                                            overlay.remove();
+                                        }
+                                    });
+                                }
+                                
+                                if (document.body) {
+                                    showErrorPopup();
+                                } else {
+                                    document.addEventListener('DOMContentLoaded', showErrorPopup);
+                                }
+                            })();
+                        </script>";
                     }
                 } else {
                     echo "<div class='alert alert-danger'>Error: " . htmlspecialchars($conn->error) . "</div>";
@@ -130,21 +278,171 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 
                 // Insert multiple period service records
                 $period_insert_success = true;
+                $period_counter = 1;
                 foreach ($valid_periods as $period_data) {
+                    // Generate unique special order number for each period
+                    $current_date = new DateTime();
+                    $day_of_year = $current_date->format('z') + 1;
+                    $year = $current_date->format('Y');
+                    $period_special_order_no = sprintf("%03d-%s-%d", $day_of_year, $year, $period_counter);
+                    
                     $period_sql = "INSERT INTO period_services (leave_form_id, period_service, earned_leave, enjoyed_leave, balance, special_order_no, created_at) 
-                                 VALUES ($leave_form_id, '" . $conn->real_escape_string($period_data['period']) . "', " . $period_data['earned'] . ", " . $period_data['enjoyed'] . ", " . $period_data['balance'] . ", '" . $conn->real_escape_string($special_order_no) . "', NOW())";
+                                 VALUES ($leave_form_id, '" . $conn->real_escape_string($period_data['period']) . "', " . $period_data['earned'] . ", " . $period_data['enjoyed'] . ", " . $period_data['balance'] . ", '" . $conn->real_escape_string($period_special_order_no) . "', NOW())";
                     
                     if (!$conn->query($period_sql)) {
                         $period_insert_success = false;
                         echo "<div class='alert alert-danger'>Error inserting period service: " . htmlspecialchars($conn->error) . "</div>";
                         break;
                     }
+                    $period_counter++;
                 }
                 
                 if ($period_insert_success) {
-                    echo "<div class='alert alert-success'>Leave form submitted successfully! Record ID: " . $leave_form_id . " with " . count($valid_periods) . " period(s) of service.</div>";
+                    echo "<script>
+                        console.log('SUCCESS: Form submitted (existing employee), creating modal popup...');
+                        (function() {
+                            function showPopup() {
+                                console.log('showPopup() called, document.body:', document.body);
+                                
+                                // Create overlay
+                                var overlay = document.createElement('div');
+                                overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 99998; display: flex; align-items: center; justify-content: center;';
+                                
+                                // Create modal popup
+                                var popup = document.createElement('div');
+                                popup.style.cssText = 'background: white; border-radius: 12px; padding: 30px; max-width: 500px; width: 90%; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); z-index: 99999; position: relative; animation: modalSlideIn 0.3s ease-out;';
+                                
+                                popup.innerHTML = 
+                                    '<div style=\"text-align: center;\">' +
+                                        '<div style=\"width: 60px; height: 60px; background: linear-gradient(135deg, #28a745 0%, #20c997 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px auto;\">' +
+                                            '<span style=\"color: white; font-size: 30px;\">✓</span>' +
+                                        '</div>' +
+                                        '<h2 style=\"color: #28a745; margin: 0 0 15px 0; font-size: 24px;\">Success!</h2>' +
+                                        '<p style=\"color: #333; margin: 0 0 10px 0; font-size: 16px; line-height: 1.5;\">Leave form submitted successfully!</p>' +
+                                        '<p style=\"color: #666; margin: 0 0 25px 0; font-size: 14px;\">Record ID: " . $leave_form_id . " with " . count($valid_periods) . " period(s) of service.</p>' +
+                                        '<button onclick=\"this.closest(\\'div\\').parentElement.remove()\" style=\"background: linear-gradient(135deg, #28a745 0%, #20c997 100%); color: white; border: none; padding: 12px 30px; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: 600;\">OK</button>' +
+                                    '</div>';
+                                
+                                // Add animation styles if not already added
+                                if (!document.querySelector('#modal-styles')) {
+                                    var style = document.createElement('style');
+                                    style.id = 'modal-styles';
+                                    style.textContent = 
+                                        '@keyframes modalSlideIn {' +
+                                            'from {' +
+                                                'opacity: 0;' +
+                                                'transform: translate(-50%, -50%) scale(0.8);' +
+                                            '}' +
+                                            'to {' +
+                                                'opacity: 1;' +
+                                                'transform: translate(-50%, -50%) scale(1);' +
+                                            '}' +
+                                        '}';
+                                    document.head.appendChild(style);
+                                }
+                                
+                                console.log('Created modal elements');
+                                overlay.appendChild(popup);
+                                document.body.appendChild(overlay);
+                                console.log('Modal popup added to body');
+                                
+                                // Auto-remove after 5 seconds
+                                setTimeout(function() {
+                                    console.log('Auto-removing modal...');
+                                    if (overlay.parentElement) {
+                                        overlay.remove();
+                                        console.log('Modal removed');
+                                    }
+                                }, 5000);
+                                
+                                // Close on overlay click
+                                overlay.addEventListener('click', function(e) {
+                                    if (e.target === overlay) {
+                                        overlay.remove();
+                                    }
+                                });
+                            }
+                            
+                            if (document.body) {
+                                console.log('Document body exists, showing modal immediately');
+                                showPopup();
+                            } else {
+                                console.log('Document body not ready, waiting for DOMContentLoaded');
+                                document.addEventListener('DOMContentLoaded', function() {
+                                    console.log('DOMContentLoaded fired, showing modal');
+                                    showPopup();
+                                });
+                            }
+                        })();
+                    </script>";
                 } else {
-                    echo "<div class='alert alert-danger'>Error: Some period services could not be inserted.</div>";
+                    echo "<script>
+                        console.log('ERROR: Form submission failed (existing employee), creating error modal...');
+                        (function() {
+                            function showErrorPopup() {
+                                console.log('showErrorPopup() called');
+                                
+                                // Create overlay
+                                var overlay = document.createElement('div');
+                                overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 99998; display: flex; align-items: center; justify-content: center;';
+                                
+                                // Create modal popup
+                                var popup = document.createElement('div');
+                                popup.style.cssText = 'background: white; border-radius: 12px; padding: 30px; max-width: 500px; width: 90%; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); z-index: 99999; position: relative; animation: modalSlideIn 0.3s ease-out;';
+                                
+                                popup.innerHTML = 
+                                    '<div style=\"text-align: center;\">' +
+                                        '<div style=\"width: 60px; height: 60px; background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px auto;\">' +
+                                            '<span style=\"color: white; font-size: 30px;\">✕</span>' +
+                                        '</div>' +
+                                        '<h2 style=\"color: #dc3545; margin: 0 0 15px 0; font-size: 24px;\">Error!</h2>' +
+                                        '<p style=\"color: #333; margin: 0 0 25px 0; font-size: 16px; line-height: 1.5;\">Some period services could not be inserted.</p>' +
+                                        '<button onclick=\"this.closest(\\'div\\').parentElement.remove()\" style=\"background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%); color: white; border: none; padding: 12px 30px; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: 600;\">OK</button>' +
+                                    '</div>';
+                                
+                                // Add animation styles if not already added
+                                if (!document.querySelector('#modal-styles')) {
+                                    var style = document.createElement('style');
+                                    style.id = 'modal-styles';
+                                    style.textContent = 
+                                        '@keyframes modalSlideIn {' +
+                                            'from {' +
+                                                'opacity: 0;' +
+                                                'transform: translate(-50%, -50%) scale(0.8);' +
+                                            '}' +
+                                            'to {' +
+                                                'opacity: 1;' +
+                                                'transform: translate(-50%, -50%) scale(1);' +
+                                            '}' +
+                                        '}';
+                                    document.head.appendChild(style);
+                                }
+                                
+                                overlay.appendChild(popup);
+                                document.body.appendChild(overlay);
+                                
+                                // Auto-remove after 7 seconds
+                                setTimeout(function() {
+                                    if (overlay.parentElement) {
+                                        overlay.remove();
+                                    }
+                                }, 7000);
+                                
+                                // Close on overlay click
+                                overlay.addEventListener('click', function(e) {
+                                    if (e.target === overlay) {
+                                        overlay.remove();
+                                    }
+                                });
+                            }
+                            
+                            if (document.body) {
+                                showErrorPopup();
+                            } else {
+                                document.addEventListener('DOMContentLoaded', showErrorPopup);
+                            }
+                        })();
+                    </script>";
                 }
             } else {
                 echo "<div class='alert alert-danger'>Error: " . htmlspecialchars($conn->error) . "</div>";
@@ -181,9 +479,8 @@ if (isset($_GET['filter_division'])) {
             <div class="header-content">
                 <div class="logo-area">
                     <div class="logo-placeholder">
-                        <!-- Logo can be placed here -->
-                        <img src="logo.png" alt="DepEd Logo" class="logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-                        <div class="logo-fallback">🏛️</div>
+                        <!-- Logo can be placed here -->                       
+                          <div class="logo-fallback">🏛️</div>
                     </div>
                 </div>
                 <div class="header-text">
@@ -229,23 +526,26 @@ if (isset($_GET['filter_division'])) {
                         </select>
                     </div>
 
-                    <!-- Special Order Number Field -->
+                    <!-- Special Order Number (Auto-Generated) -->
                     <div class="form-group">
-                        <label for="special_order_no">Special Order Number (Control Number)</label>
-                        <input type="text" id="special_order_no" name="special_order_no" placeholder="Auto-generated when approved">
+                        <label>Special Order Number</label>
+                        <div class="auto-generated-info">
+                            <strong>Auto-generated:</strong> Each period gets unique XXX-YYYY-N format (day-year-period)
+                            <br><small>Example: 032-2020-1, 032-2020-2, etc.</small>
+                        </div>
                     </div>
 
                     <!-- Earned Leave Field -->
-                    <div class="form-group">
+                    <!-- <div class="form-group">
                         <label for="earned_leave">Earned/Naipon na Leave *</label>
                         <input type="number" id="earned_leave" name="earned_leave" required placeholder="0" min="0">
-                    </div>
+                    </div> -->
 
                     <!-- Enjoyed Leave Field -->
-                    <div class="form-group">
+                    <!-- <div class="form-group">
                         <label for="enjoyed_leave">Enjoyed/Nagamit na Leave *</label>
                         <input type="number" id="enjoyed_leave" name="enjoyed_leave" required placeholder="0" min="0">
-                    </div>
+                    </div> -->
 
                     <!-- Period of Service Fields -->
                     <div class="form-group">
@@ -422,8 +722,48 @@ if (isset($_GET['filter_division'])) {
             if (mainEnjoyed) mainEnjoyed.value = totalEnjoyed;
         }
         
-        // Validate form before submission
         document.addEventListener('DOMContentLoaded', function() {
+            // Define popup functions globally
+            window.showSuccessPopup = function(message) {
+                const popup = document.createElement('div');
+                popup.className = 'popup-notification success';
+                popup.innerHTML = `
+                    <div class="popup-content">
+                        <div class="popup-icon">✓</div>
+                        <div class="popup-message">${message}</div>
+                        <button class="popup-close" onclick="this.parentElement.parentElement.remove()">×</button>
+                    </div>
+                `;
+                document.body.appendChild(popup);
+                
+                // Auto-remove after 5 seconds
+                setTimeout(() => {
+                    if (popup.parentElement) {
+                        popup.remove();
+                    }
+                }, 5000);
+            };
+            
+            window.showErrorPopup = function(message) {
+                const popup = document.createElement('div');
+                popup.className = 'popup-notification error';
+                popup.innerHTML = `
+                    <div class="popup-content">
+                        <div class="popup-icon">✕</div>
+                        <div class="popup-message">${message}</div>
+                        <button class="popup-close" onclick="this.parentElement.parentElement.remove()">×</button>
+                    </div>
+                `;
+                document.body.appendChild(popup);
+                
+                // Auto-remove after 7 seconds
+                setTimeout(() => {
+                    if (popup.parentElement) {
+                        popup.remove();
+                    }
+                }, 7000);
+            };
+            
             const form = document.querySelector('.leave-form');
             if (form) {
                 form.addEventListener('submit', function(e) {

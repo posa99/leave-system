@@ -1,4 +1,4 @@
-# Leave Management System - PDF Export Feature
+ﬁ# Leave Management System - PDF Export Feature
 
 ## Overview
 The Leave Management System now supports PDF export for leave certifications, matching the official DepED format as shown in the certification image.
