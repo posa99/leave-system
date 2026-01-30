@@ -5,68 +5,448 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Advanced Record Management System</title>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e57c2 100%); min-height: 100vh; }
-        .container { max-width: 1200px; margin: 0 auto; background: rgba(255, 255, 255, 0.95); border-radius: 16px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1); overflow: hidden; backdrop-filter: blur(10px); }
-        .header { background: linear-gradient(135deg, #1a237e 0%, #283593 50%, #3949ab 100%); color: white; padding: 40px; text-align: center; position: relative; overflow: hidden; }
-        .header::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, transparent 100%); }
-        .header h1 { margin: 0; font-size: 2.8em; font-weight: 300; position: relative; z-index: 1; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
-        .header p { margin: 10px 0 0 0; opacity: 0.9; font-size: 1.1em; position: relative; z-index: 1; }
-        .tabs { display: flex; background: rgba(30, 41, 59, 0.9); border-bottom: 3px solid rgba(99, 102, 241, 0.5); }
-        .tab { flex: 1; padding: 20px 24px; background: transparent; border: none; cursor: pointer; font-size: 16px; font-weight: 500; color: #cbd5e0; transition: all 0.3s ease; border-bottom: 3px solid transparent; position: relative; }
-        .tab:hover { background: rgba(99, 102, 241, 0.2); color: #e2e8f0; }
-        .tab.active { background: rgba(255, 255, 255, 0.95); color: #4c51bf; border-bottom-color: #667eea; box-shadow: 0 -2px 10px rgba(99, 102, 241, 0.2); }
-        .tab-content { padding: 40px; display: none; background: rgba(255, 255, 255, 0.5); }
-        .tab-content.active { display: block; }
-        .card { background: rgba(255, 255, 255, 0.9); border-radius: 12px; padding: 30px; margin-bottom: 25px; border: 1px solid rgba(99, 102, 241, 0.2); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(255, 255, 255, 0.2); backdrop-filter: blur(5px); }
-        .card-header { display: flex; align-items: center; margin-bottom: 25px; }
-        .card-icon { font-size: 28px; margin-right: 15px; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; color: white; }
-        .card h3 { margin: 0; color: #2d3748; font-size: 1.5em; font-weight: 600; }
-        .card h4 { margin: 0; color: #4a5568; font-size: 1.3em; font-weight: 500; }
-        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 25px; margin: 25px 0; }
-        .stat-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 16px; text-align: center; box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1); position: relative; overflow: hidden; }
-        .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, transparent 100%); }
-        .stat-number { font-size: 2.8em; font-weight: bold; margin-bottom: 8px; position: relative; z-index: 1; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
-        .stat-label { opacity: 0.95; font-size: 0.95em; position: relative; z-index: 1; }
-        .search-box { background: rgba(255, 255, 255, 0.8); padding: 30px; border-radius: 16px; margin-bottom: 30px; border: 1px solid rgba(99, 102, 241, 0.2); backdrop-filter: blur(5px); }
-        .search-form { display: grid; grid-template-columns: 2fr 1fr auto auto; gap: 20px; align-items: center; }
-        .form-control { padding: 14px 18px; border: 2px solid rgba(99, 102, 241, 0.3); border-radius: 10px; font-size: 14px; transition: all 0.3s ease; background: rgba(255, 255, 255, 0.9); }
-        .form-control:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.2), 0 2px 8px rgba(0, 0, 0, 0.1); background: white; }
-        .btn { padding: 14px 28px; border: none; border-radius: 10px; cursor: pointer; text-decoration: none; display: inline-block; font-weight: 600; font-size: 14px; transition: all 0.3s ease; border: 2px solid transparent; position: relative; overflow: hidden; }
-        .btn::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent); transition: left 0.5s; }
-        .btn:hover::before { left: 100%; }
-        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3); }
-        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4); }
-        .btn-danger { background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%); color: white; box-shadow: 0 4px 15px rgba(229, 62, 62, 0.3); }
-        .btn-danger:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(229, 62, 62, 0.4); }
-        .btn-secondary { background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%); color: white; }
-        .btn-secondary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(74, 85, 104, 0.3); }
-        .table-responsive { overflow-x: auto; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1); background: rgba(255, 255, 255, 0.9); }
-        table { width: 100%; border-collapse: collapse; background: transparent; }
-        th { background: linear-gradient(135deg, #4c51bf 0%, #667eea 100%); color: white; padding: 18px 15px; text-align: left; font-weight: 600; border-bottom: 2px solid rgba(99, 102, 241, 0.3); text-shadow: 0 1px 2px rgba(0,0,0,0.2); }
-        td { padding: 18px 15px; border-bottom: 1px solid rgba(99, 102, 241, 0.1); color: #2d3748; }
-        tr:hover { background: rgba(99, 102, 241, 0.05); }
-        .badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-        .badge-success { background: linear-gradient(135deg, #48bb78 0%, #38a169 100%); color: white; }
-        .badge-warning { background: linear-gradient(135deg, #ed8936 0%, #dd6b20 100%); color: white; }
-        .badge-danger { background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%); color: white; }
-        .badge-info { background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%); color: white; }
-        .alert { padding: 20px 25px; border-radius: 12px; margin-bottom: 25px; border-left: 4px solid; position: relative; backdrop-filter: blur(5px); }
-        .alert-success { background: linear-gradient(135deg, rgba(72, 187, 120, 0.1) 0%, rgba(56, 161, 105, 0.1) 100%); border-color: #48bb78; color: #22543d; }
-        .alert-warning { background: linear-gradient(135deg, rgba(237, 137, 54, 0.1) 0%, rgba(221, 107, 32, 0.1) 100%); border-color: #ed8936; color: #744210; }
-        .alert-danger { background: linear-gradient(135deg, rgba(245, 101, 101, 0.1) 0%, rgba(229, 62, 62, 0.1) 100%); border-color: #f56565; color: #742a2a; }
-        .alert-info { background: linear-gradient(135deg, rgba(66, 153, 225, 0.1) 0%, rgba(49, 130, 206, 0.1) 100%); border-color: #4299e1; color: #2c5282; }
+        /* ===========================
+           Global Styles - Matching Leave Management System
+           =========================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --danger-color: #e74c3c;
+            --warning-color: #f39c12;
+            --info-color: #3498db;
+            --light-bg: #ecf0f1;
+            --white: #ffffff;
+            --text-dark: #2c3e50;
+            --text-light: #7f8c8d;
+            --border-color: #bdc3c7;
+            --shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 5px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light-bg);
+            color: var(--text-dark);
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1500px;
+            margin: 0 auto;
+            padding: 0 15px;
+        }
+
+        /* ===========================
+           Header - Matching Leave Management System
+           =========================== */
+        .header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            color: var(--white);
+            padding: 40px 0;
+            margin-bottom: 30px;
+            box-shadow: var(--shadow-lg);
+            text-align: center;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 2.8em;
+            font-weight: 300;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            margin: 10px 0 0 0;
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        /* ===========================
+           Tab Navigation - Matching Leave Management System
+           =========================== */
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            padding: 0 15px;
+        }
+
+        .tab {
+            padding: 12px 25px;
+            background: #e9ecef;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-dark);
+            transition: all 0.3s ease;
+            box-shadow: var(--shadow);
+            border-bottom: none;
+        }
+
+        .tab:hover {
+            background: #dee2e6;
+            transform: translateY(-2px);
+        }
+
+        .tab.active {
+            background: var(--secondary-color);
+            color: var(--white);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ===========================
+           Cards - Matching Leave Management System
+           =========================== */
+        .card {
+            background: var(--white);
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 25px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .card h3 {
+            margin: 0;
+            color: var(--text-dark);
+            font-size: 1.5em;
+            font-weight: 600;
+        }
+
+        .card h4 {
+            margin: 0;
+            color: var(--text-dark);
+            font-size: 1.3em;
+            font-weight: 500;
+        }
+
+        /* ===========================
+           Statistics Grid
+           =========================== */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 25px;
+            margin: 25px 0;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, var(--secondary-color) 0%, var(--primary-color) 100%);
+            color: var(--white);
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .stat-number {
+            font-size: 2.8em;
+            font-weight: bold;
+            margin-bottom: 8px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .stat-label {
+            opacity: 0.9;
+            font-size: 0.95em;
+        }
+
+        /* ===========================
+           Forms - Matching Leave Management System
+           =========================== */
+        .search-box {
+            background: var(--white);
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+        }
+
+        .search-form {
+            display: grid;
+            grid-template-columns: 2fr 1fr auto auto;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .form-control {
+            padding: 14px 18px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            background: var(--white);
+            color: var(--text-dark);
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--secondary-color);
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+        }
+
+        /* ===========================
+           Buttons - Matching Leave Management System
+           =========================== */
+        .btn {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .btn-primary {
+            background: var(--secondary-color);
+            color: var(--white);
+            box-shadow: var(--shadow);
+        }
+
+        .btn-primary:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .btn-danger {
+            background: var(--danger-color);
+            color: var(--white);
+            box-shadow: var(--shadow);
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .btn-secondary {
+            background: #95a5a6;
+            color: var(--white);
+            box-shadow: var(--shadow);
+        }
+
+        .btn-secondary:hover {
+            background: #7f8c8d;
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* ===========================
+           Tables - Matching Leave Management System
+           =========================== */
+        .table-responsive {
+            overflow-x: auto;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            background: var(--white);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: transparent;
+        }
+
+        th {
+            background: var(--primary-color);
+            color: var(--white);
+            padding: 18px 15px;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid var(--primary-color);
+        }
+
+        td {
+            padding: 18px 15px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-dark);
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        /* ===========================
+           Badges - Matching Leave Management System
+           =========================== */
+        .badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-success {
+            background: var(--success-color);
+            color: var(--white);
+        }
+
+        .badge-warning {
+            background: var(--warning-color);
+            color: var(--white);
+        }
+
+        .badge-danger {
+            background: var(--danger-color);
+            color: var(--white);
+        }
+
+        .badge-info {
+            background: var(--info-color);
+            color: var(--white);
+        }
+
+        /* ===========================
+           Alerts - Matching Leave Management System
+           =========================== */
+        .alert {
+            padding: 20px 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            border-left: 4px solid;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            border-color: var(--success-color);
+            color: #155724;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            border-color: var(--warning-color);
+            color: #856404;
+        }
+
+        .alert-danger {
+            background: #f8d7da;
+            border-color: var(--danger-color);
+            color: #721c24;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            border-color: var(--info-color);
+            color: #0c5460;
+        }
+
+        /* ===========================
+           Progress Bar
+           =========================== */
+        .progress-bar {
+            background: #e9ecef;
+            border-radius: 12px;
+            overflow: hidden;
+            height: 24px;
+            margin: 20px 0;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* ===========================
+           Modal - Matching Leave Management System
+           =========================== */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background: var(--white);
+            margin: 10% auto;
+            padding: 40px;
+            border-radius: 12px;
+            width: 500px;
+            max-width: 90%;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+
+        .modal-icon {
+            font-size: 56px;
+            margin-bottom: 25px;
+        }
+
+        .modal h2 {
+            margin: 0 0 20px 0;
+            color: var(--text-dark);
+            font-weight: 600;
+        }
+
+        .modal p {
+            margin: 0 0 25px 0;
+            color: var(--text-light);
+            line-height: 1.6;
+        }
+
+        .modal-close {
+            background: var(--secondary-color);
+            color: var(--white);
+            border: none;
+            padding: 14px 35px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .modal-close:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* ===========================
+           Utility Classes
+           =========================== */
         .text-center { text-align: center; }
         .mt-20 { margin-top: 20px; }
         .mb-20 { margin-bottom: 20px; }
         .icon { margin-right: 8px; }
-        .progress-bar { background: rgba(226, 232, 240, 0.8); border-radius: 12px; overflow: hidden; height: 24px; margin: 20px 0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
-        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); backdrop-filter: blur(5px); }
-        .modal-content { background: linear-gradient(135deg, #ffffff 0%, #f7fafc 100%); margin: 10% auto; padding: 40px; border-radius: 16px; width: 500px; max-width: 90%; box-shadow: 0 20px 40px rgba(0,0,0,0.3), 0 0 0 1px rgba(255, 255, 255, 0.1); text-align: center; }
-        .modal-icon { font-size: 56px; margin-bottom: 25px; }
-        .modal h2 { margin: 0 0 20px 0; color: #2d3748; font-weight: 600; }
-        .modal p { margin: 0 0 25px 0; color: #4a5568; line-height: 1.6; }
-        .modal-close { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 14px 35px; border-radius: 10px; cursor: pointer; font-weight: 600; }
-        .modal-close:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4); }
     </style>
     <script>
         function showModal(message, type = 'success') {
@@ -207,13 +587,11 @@ echo "<div class='tab-content " . ($active_tab == 'duplicates' ? 'active' : '') 
 
 echo "<div class='card'>";
 echo "<div class='card-header'>";
-echo "<div class='card-icon'></div>";
 echo "<h3>Remove Duplicate Records</h3>";
 echo "</div>";
 
 // Step 1: Get current statistics
 echo "<div class='card-header'>";
-echo "<div class='card-icon'></div>";
 echo "<h4>Current Database Status</h4>";
 echo "</div>";
 
@@ -255,7 +633,6 @@ if ($current_stats['duplicate_count'] == 0) {
 } else {
     // Step 2: Show duplicates before removal
     echo "<div class='card-header'>";
-    echo "<div class='card-icon'></div>";
     echo "<h4>Duplicates to be Removed</h4>";
     echo "</div>";
     
@@ -298,13 +675,11 @@ if ($current_stats['duplicate_count'] == 0) {
     // Step 3: Perform automatic removal if confirmed
     if (isset($_GET['confirm']) && $_GET['confirm'] == 'yes') {
         echo "<div class='card-header'>";
-        echo "<div class='card-icon'></div>";
         echo "<h4>Removing All Duplicates...</h4>";
         echo "</div>";
         
         echo "<div class='card'>";
         echo "<div class='card-header'>";
-        echo "<div class='card-icon'></div>";
         echo "<h5>Progress</h5>";
         echo "</div>";
         echo "<div class='progress-bar' style='background: #e9ecef; border-radius: 10px; overflow: hidden; height: 20px; margin: 20px 0;'>";
@@ -315,7 +690,6 @@ if ($current_stats['duplicate_count'] == 0) {
         
         echo "<div class='card'>";
         echo "<div class='card-header'>";
-        echo "<div class='card-icon'></div>";
         echo "<h5>Processing Log</h5>";
         echo "</div>";
         echo "<div id='log-container' style='background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 15px; max-height: 300px; overflow-y: auto; font-family: monospace; font-size: 12px;'>";
@@ -509,7 +883,6 @@ echo "</div>";
 echo "<div class='tab-content " . ($active_tab == 'delete' ? 'active' : '') . "'>";
 
 echo "<div class='card-header'>";
-echo "<div class='card-icon'></div>";
 echo "<h3>Delete Specific Records</h3>";
 echo "</div>";
 

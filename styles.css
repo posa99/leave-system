@@ -168,54 +168,20 @@ body {
 }
 
 .header-content {
-    display: flex;
-    align-items: center;
-    gap: 30px;
-    padding-left: 20px;
+    text-align: center;
+    padding: 0 20px;
 }
 
-.logo-area {
-    flex-shrink: 0;
+.header-text h1 {
+    margin: 0;
+    font-size: 2.5em;
+    font-weight: 300;
 }
 
-.logo-placeholder {
-    width: 80px;
-    height: 80px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.2);
-    backdrop-filter: blur(10px);
-}
-
-.logo {
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    object-fit: cover;
-}
-
-.logo-fallback {
-    font-size: 2.5rem;
-    display: none;
-    color: rgba(255, 255, 255, 0.8);
-}
-
-.header-text {
-    flex: 1;
-}
-
-.header-content h1 {
-    font-size: 2.5rem;
-    margin-bottom: 10px;
-    font-weight: 700;
-}
-
-.header-content p {
-    font-size: 1.1rem;
-    opacity: 0.95;
+.header-text p {
+    margin: 10px 0 0 0;
+    opacity: 0.9;
+    font-size: 1.1em;
 }
 
 /* ===========================

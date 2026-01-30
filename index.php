@@ -30,8 +30,8 @@ $special_order_no = sprintf("%03d-%s", $day_of_year, $year);
     
     // Handle multiple periods of service with enhanced validation
     $periods_service = isset($_POST['period_service']) ? $_POST['period_service'] : array();
-    $earned_leave_periods = isset($_POST['earned_leave_period']) ? $_POST['earned_leave_period'] : array();
-    $enjoyed_leave_periods = isset($_POST['enjoyed_leave_period']) ? $_POST['enjoyed_leave_period'] : array();
+    $leave_types = isset($_POST['leave_type']) ? $_POST['leave_type'] : array();
+    $leave_days = isset($_POST['leave_days']) ? $_POST['leave_days'] : array();
     
     // Validate periods array
     if (empty($periods_service) || !is_array($periods_service)) {
@@ -39,25 +39,77 @@ $special_order_no = sprintf("%03d-%s", $day_of_year, $year);
     } else {
         // Filter out empty values and validate each period
         $valid_periods = array();
+        $total_earned = 0;
+        $total_enjoyed = 0;
+        
         foreach ($periods_service as $index => $period) {
             $period = trim($period);
             if (!empty($period)) {
-                // Validate period format (basic validation)
-                if (strlen($period) > 200) {
+                // Validate date format (YYYY-MM-DD from date input)
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $period)) {
                     $period_service_error = true;
-                    echo "<div class='alert alert-danger'>Error: Period of service entry is too long (max 200 characters per entry).</div>";
+                    echo "<div class='alert alert-danger'>Error: Invalid date format for period of service.</div>";
                     break;
                 }
                 
-                // Check if corresponding earned and enjoyed values exist
-                $earned = isset($earned_leave_periods[$index]) ? (int)$earned_leave_periods[$index] : 0;
-                $enjoyed = isset($enjoyed_leave_periods[$index]) ? (int)$enjoyed_leave_periods[$index] : 0;
+                // Validate date is not in the future
+                $period_date = new DateTime($period);
+                $today = new DateTime();
+                $today->setTime(0, 0, 0);
+                
+                if ($period_date > $today) {
+                    $period_service_error = true;
+                    echo "<div class='alert alert-danger'>Error: Period of service date cannot be in the future.</div>";
+                    break;
+                }
+                
+                // Validate date is not too old (more than 50 years)
+                $min_date = new DateTime();
+                $min_date->modify('-50 years');
+                if ($period_date < $min_date) {
+                    $period_service_error = true;
+                    echo "<div class='alert alert-danger'>Error: Period of service date cannot be more than 50 years old.</div>";
+                    break;
+                }
+                
+                // Check if corresponding leave type and days exist
+                $leave_type = isset($leave_types[$index]) ? $leave_types[$index] : '';
+                $days = isset($leave_days[$index]) ? (int)$leave_days[$index] : 0;
+                
+                // Validate leave type
+                if (!in_array($leave_type, array('earned', 'enjoyed'))) {
+                    $period_service_error = true;
+                    echo "<div class='alert alert-danger'>Error: Invalid leave type selected.</div>";
+                    break;
+                }
+                
+                // Validate leave days
+                if ($days < 0) {
+                    $period_service_error = true;
+                    echo "<div class='alert alert-danger'>Error: Leave days must be positive numbers.</div>";
+                    break;
+                }
+                
+                if ($days > 365) {
+                    $period_service_error = true;
+                    echo "<div class='alert alert-danger'>Error: Leave days cannot exceed 365 days per year.</div>";
+                    break;
+                }
+                
+                // Format date for display (convert YYYY-MM-DD to readable format)
+                $formatted_date = date('F j, Y', strtotime($period));
+                
+                // Add to appropriate total
+                if ($leave_type === 'earned') {
+                    $total_earned += $days;
+                } else {
+                    $total_enjoyed += $days;
+                }
                 
                 $valid_periods[] = array(
-                    'period' => $period,
-                    'earned' => $earned,
-                    'enjoyed' => $enjoyed,
-                    'balance' => $earned - $enjoyed
+                    'period' => $formatted_date,
+                    'type' => $leave_type,
+                    'days' => $days
                 );
             }
         }
@@ -68,12 +120,7 @@ $special_order_no = sprintf("%03d-%s", $day_of_year, $year);
     }
 
     // Calculate total earned and enjoyed from periods
-    $total_earned = 0;
-    $total_enjoyed = 0;
-    foreach ($valid_periods as $period) {
-        $total_earned += $period['earned'];
-        $total_enjoyed += $period['enjoyed'];
-    }
+    // (Already calculated above as $total_earned and $total_enjoyed)
 
     // Validate required fields
     if (empty($name) || empty($school) || empty($employee_no) || empty($division) || isset($period_service_error)) {
@@ -477,12 +524,6 @@ if (isset($_GET['filter_division'])) {
         <!-- Header -->
         <div class="header">
             <div class="header-content">
-                <div class="logo-area">
-                    <div class="logo-placeholder">
-                        <!-- Logo can be placed here -->                       
-                          <div class="logo-fallback">🏛️</div>
-                    </div>
-                </div>
                 <div class="header-text">
                     <h1>Leave Management System</h1>
                     <p>Employee Leave Request & Tracking</p>
@@ -526,15 +567,6 @@ if (isset($_GET['filter_division'])) {
                         </select>
                     </div>
 
-                    <!-- Special Order Number (Auto-Generated) -->
-                    <div class="form-group">
-                        <label>Special Order Number</label>
-                        <div class="auto-generated-info">
-                            <strong>Auto-generated:</strong> Each period gets unique XXX-YYYY-N format (day-year-period)
-                            <br><small>Example: 032-2020-1, 032-2020-2, etc.</small>
-                        </div>
-                    </div>
-
                     <!-- Earned Leave Field -->
                     <!-- <div class="form-group">
                         <label for="earned_leave">Earned/Naipon na Leave *</label>
@@ -552,13 +584,20 @@ if (isset($_GET['filter_division'])) {
                         <label>Period of Service *</label>
                         <div id="periods-container">
                             <div class="period-row">
-                                <input type="text" name="period_service[]" required placeholder="December 25, 2025" maxlength="200">
-                                <input type="number" name="earned_leave_period[]" placeholder="Earned" min="0" style="width: 100px;">
-                                <input type="number" name="enjoyed_leave_period[]" placeholder="Enjoyed" min="0" style="width: 100px;">
+                                <input type="date" name="period_service[]" required class="period-date-input" placeholder="Select date">
+                                <select name="leave_type[]" class="leave-type-select" style="padding: 14px 18px; border: 2px solid var(--border-color); border-radius: 8px; font-size: 14px; margin-right: 10px; min-width: 120px;" required onchange="updateLeavePlaceholder(this)">
+                                    <option value="">Select Type</option>
+                                    <option value="earned">📈 Earned Leave</option>
+                                    <option value="enjoyed">📉 Enjoyed Leave</option>
+                                </select>
+                                <input type="number" name="leave_days[]" placeholder="Number of days" min="0" max="365" class="leave-days-input" style="width: 120px;">
                                 <button type="button" class="btn btn-add" onclick="addPeriodField()">+</button>
                             </div>
                         </div>
-                        <small>Add multiple periods of service by clicking the + button. Each period can have its own earned/enjoyed leave values.</small>
+                        <small style="display: block; margin-top: 10px; color: var(--text-light);">
+                            📅 Add multiple periods by clicking the + button. Each period represents a different leave entry (either earned or enjoyed).
+                        </small>
+                        <div id="period-errors" class="error-messages" style="color: var(--danger-color); margin-top: 10px; font-size: 0.9em;"></div>
                     </div>
 
                     <!-- Submit Button -->
@@ -640,37 +679,98 @@ if (isset($_GET['filter_division'])) {
             
             // Create unique IDs for this period field
             const periodId = `period_${periodCount++}`;
-            const earnedId = `earned_${periodCount}`;
-            const enjoyedId = `enjoyed_${periodCount}`;
+            const typeId = `type_${periodCount}`;
+            const daysId = `days_${periodCount}`;
             
             periodRow.innerHTML = `
-                <input type="text" 
+                <input type="date" 
                        name="period_service[]" 
                        id="${periodId}"
                        required 
-                       placeholder="December 25, 2025"
-                       maxlength="200"
-                       oninput="validatePeriodField(this)">
+                       class="period-date-input"
+                       onchange="validatePeriodField(this)">
+                <select name="leave_type[]" 
+                        id="${typeId}"
+                        class="leave-type-select"
+                        style="padding: 14px 18px; border: 2px solid var(--border-color); border-radius: 8px; font-size: 14px; margin-right: 10px; min-width: 120px;"
+                        required 
+                        onchange="updateLeavePlaceholder(this); validateLeaveType(this)">
+                    <option value="">Select Type</option>
+                    <option value="earned">📈 Earned Leave</option>
+                    <option value="enjoyed">📉 Enjoyed Leave</option>
+                </select>
                 <input type="number" 
-                       name="earned_leave_period[]" 
-                       id="${earnedId}"
-                       placeholder="Earned" 
+                       name="leave_days[]" 
+                       id="${daysId}"
+                       placeholder="Number of days" 
                        min="0" 
-                       style="width: 100px;"
-                       oninput="calculateBalance()">
-                <input type="number" 
-                       name="enjoyed_leave_period[]" 
-                       id="${enjoyedId}"
-                       placeholder="Enjoyed" 
-                       min="0" 
-                       style="width: 100px;"
-                       oninput="calculateBalance()">
+                       max="365"
+                       class="leave-days-input"
+                       style="width: 120px;"
+                       oninput="validateLeaveDays(this)">
                 <button type="button" class="btn btn-remove" onclick="removePeriodField(this)" title="Remove this period">-</button>
             `;
             container.appendChild(periodRow);
             
             // Focus on the new period field
             document.getElementById(periodId).focus();
+        }
+        
+        function updateLeavePlaceholder(selectElement) {
+            const daysInput = selectElement.nextElementSibling;
+            const leaveType = selectElement.value;
+            
+            if (leaveType === 'earned') {
+                daysInput.placeholder = 'Days earned';
+            } else if (leaveType === 'enjoyed') {
+                daysInput.placeholder = 'Days used';
+            } else {
+                daysInput.placeholder = 'Number of days';
+            }
+        }
+        
+        function validateLeaveType(selectElement) {
+            const errorDiv = document.getElementById('period-errors');
+            
+            if (selectElement.value === '') {
+                selectElement.style.borderColor = 'var(--danger-color)';
+                errorDiv.innerHTML = '⚠️ Please select whether this is earned or enjoyed leave.';
+                return false;
+            }
+            
+            selectElement.style.borderColor = 'var(--success-color)';
+            if (errorDiv.innerHTML.includes('Please select whether this is earned or enjoyed leave')) {
+                errorDiv.innerHTML = '';
+            }
+            return true;
+        }
+        
+        function validateLeaveDays(input) {
+            const errorDiv = document.getElementById('period-errors');
+            const value = parseInt(input.value);
+            
+            // Clear previous errors
+            input.style.borderColor = '';
+            
+            if (input.value !== '') {
+                if (isNaN(value) || value < 0) {
+                    input.style.borderColor = 'var(--danger-color)';
+                    errorDiv.innerHTML = '⚠️ Leave days must be a positive number.';
+                    return false;
+                }
+                
+                if (value > 365) {
+                    input.style.borderColor = 'var(--danger-color)';
+                    errorDiv.innerHTML = '⚠️ Leave days cannot exceed 365 per year.';
+                    return false;
+                }
+                
+                input.style.borderColor = 'var(--success-color)';
+                errorDiv.innerHTML = '';
+                return true;
+            }
+            
+            return true;
         }
 
         function removePeriodField(button) {
@@ -683,7 +783,6 @@ if (isset($_GET['filter_division'])) {
                 
                 setTimeout(() => {
                     row.remove();
-                    calculateBalance(); // Recalculate totals
                 }, 300);
             } else {
                 alert('At least one period of service is required.');
@@ -691,38 +790,105 @@ if (isset($_GET['filter_division'])) {
         }
         
         function validatePeriodField(field) {
-            // Basic validation feedback
-            if (field.value.trim().length > 0) {
-                field.style.borderColor = '#27ae60'; // Green for valid
+            const errorDiv = document.getElementById('period-errors');
+            const selectedDate = new Date(field.value);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0); // Set to start of day for fair comparison
+            
+            // Clear previous errors for this field
+            field.style.borderColor = '';
+            
+            if (field.value) {
+                // Check if date is not in the future
+                if (selectedDate > today) {
+                    field.style.borderColor = 'var(--danger-color)';
+                    errorDiv.innerHTML = '⚠️ Period of service date cannot be in the future.';
+                    return false;
+                }
+                
+                // Check if date is not too old (more than 50 years)
+                const minDate = new Date();
+                minDate.setFullYear(minDate.getFullYear() - 50);
+                if (selectedDate < minDate) {
+                    field.style.borderColor = 'var(--danger-color)';
+                    errorDiv.innerHTML = '⚠️ Period of service date cannot be more than 50 years old.';
+                    return false;
+                }
+                
+                field.style.borderColor = 'var(--success-color)';
+                errorDiv.innerHTML = '';
+                return true;
             } else {
-                field.style.borderColor = '#bdc3c7'; // Default color
+                field.style.borderColor = '';
+                return false;
             }
         }
         
-        function calculateBalance() {
-            let totalEarned = 0;
-            let totalEnjoyed = 0;
-            
-            const earnedFields = document.querySelectorAll('input[name="earned_leave_period[]"]');
-            const enjoyedFields = document.querySelectorAll('input[name="enjoyed_leave_period[]"]');
-            
-            earnedFields.forEach(field => {
-                totalEarned += parseInt(field.value) || 0;
-            });
-            
-            enjoyedFields.forEach(field => {
-                totalEnjoyed += parseInt(field.value) || 0;
-            });
-            
-            // Update the main earned/enjoyed fields
-            const mainEarned = document.getElementById('earned_leave');
-            const mainEnjoyed = document.getElementById('enjoyed_leave');
-            
-            if (mainEarned) mainEarned.value = totalEarned;
-            if (mainEnjoyed) mainEnjoyed.value = totalEnjoyed;
-        }
-        
         document.addEventListener('DOMContentLoaded', function() {
+            // Add form validation on submit
+            const leaveForm = document.querySelector('.leave-form');
+            if (leaveForm) {
+                leaveForm.addEventListener('submit', function(e) {
+                    const errorDiv = document.getElementById('period-errors');
+                    let isValid = true;
+                    let errorMessage = '';
+                    
+                    // Validate all period fields
+                    const periodInputs = document.querySelectorAll('.period-date-input');
+                    const typeSelects = document.querySelectorAll('.leave-type-select');
+                    const daysInputs = document.querySelectorAll('.leave-days-input');
+                    
+                    // Check if at least one period is filled
+                    let hasValidPeriod = false;
+                    
+                    periodInputs.forEach((input, index) => {
+                        if (input.value) {
+                            hasValidPeriod = true;
+                            
+                            // Validate date
+                            const selectedDate = new Date(input.value);
+                            const today = new Date();
+                            today.setHours(0, 0, 0, 0);
+                            
+                            if (selectedDate > today) {
+                                isValid = false;
+                                errorMessage = '⚠️ Period of service date cannot be in the future.';
+                                input.style.borderColor = 'var(--danger-color)';
+                            }
+                            
+                            // Validate leave type selection
+                            if (!typeSelects[index].value) {
+                                isValid = false;
+                                errorMessage = '⚠️ Please select whether this is earned or enjoyed leave.';
+                                typeSelects[index].style.borderColor = 'var(--danger-color)';
+                            }
+                            
+                            // Validate leave days
+                            const daysValue = parseInt(daysInputs[index].value) || 0;
+                            
+                            if (daysValue > 365) {
+                                isValid = false;
+                                errorMessage = '⚠️ Leave days cannot exceed 365 per year.';
+                                daysInputs[index].style.borderColor = 'var(--danger-color)';
+                            }
+                        }
+                    });
+                    
+                    if (!hasValidPeriod) {
+                        isValid = false;
+                        errorMessage = '⚠️ At least one period of service with a valid date and leave type is required.';
+                    }
+                    
+                    if (!isValid) {
+                        e.preventDefault();
+                        errorDiv.innerHTML = errorMessage;
+                        errorDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    } else {
+                        errorDiv.innerHTML = '';
+                    }
+                });
+            }
+            
             // Define popup functions globally
             window.showSuccessPopup = function(message) {
                 const popup = document.createElement('div');
