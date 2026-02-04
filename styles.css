@@ -35,116 +35,10 @@ body {
 }
 
 /* ===========================
-   Period of Service Fields
-   =========================== */
-#periods-container {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.period-row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-}
-
-.period-row input[type="text"] {
-    flex: 2;
-    min-width: 200px;
-}
-
-.period-row input[type="number"] {
-    flex: 0 0 100px;
-    min-width: 100px;
-}
-
-.btn-add, .btn-remove {
-    width: 35px;
-    height: 35px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 16px;
-    font-weight: bold;
-    transition: all 0.3s ease;
-}
-
-.btn-add {
-    background-color: var(--success-color);
-    color: var(--white);
-}
-
-.btn-add:hover {
-    background-color: #229954;
-    transform: scale(1.05);
-}
-
-.btn-remove {
-    background-color: var(--danger-color);
-    color: var(--white);
-}
-
-.btn-remove:hover {
-    background-color: #c0392b;
-    transform: scale(1.05);
-}
-
-/* ===========================
-   Tab Navigation
-   =========================== */
-.nav-tabs-container {
-    display: flex;
-    justify-content: center;
-    gap: 15px;
-    margin-bottom: 30px;
-    padding: 0 15px;
-}
-
-.nav-tab {
-    padding: 12px 25px;
-    background: #e9ecef;
-    border: none;
-    border-radius: 30px;
-    cursor: pointer;
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--text-dark);
-    transition: all 0.3s ease;
-    box-shadow: var(--shadow);
-}
-
-.nav-tab:hover {
-    background: #dee2e6;
-    transform: translateY(-2px);
-}
-
-.nav-tab.active {
-    background: var(--secondary-color);
-    color: var(--white);
-    box-shadow: var(--shadow-lg);
-}
-
-.tab-content-section {
-    display: none;
-    animation: fadeIn 0.5s ease;
-}
-
-.tab-content-section.active {
-    display: block;
-}
-
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-/* ===========================
    Container & Layout
    =========================== */
 .container {
-    max-width: 1500px;
+    max-width: 1200px;
     margin: 0 auto;
     padding: 0 15px;
 }
@@ -167,21 +61,15 @@ body {
     box-shadow: var(--shadow-lg);
 }
 
-.header-content {
-    text-align: center;
-    padding: 0 20px;
+.header-content h1 {
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+    font-weight: 700;
 }
 
-.header-text h1 {
-    margin: 0;
-    font-size: 2.5em;
-    font-weight: 300;
-}
-
-.header-text p {
-    margin: 10px 0 0 0;
-    opacity: 0.9;
-    font-size: 1.1em;
+.header-content p {
+    font-size: 1.1rem;
+    opacity: 0.95;
 }
 
 /* ===========================
@@ -220,20 +108,6 @@ body {
     color: var(--text-dark);
     margin-bottom: 8px;
     font-size: 0.95rem;
-}
-
-.auto-generated-info {
-    padding: 12px 15px;
-    background-color: #e8f5e8;
-    border: 1px solid #28a745;
-    border-radius: 5px;
-    color: #155724;
-    font-size: 0.9rem;
-    margin-top: 5px;
-}
-
-.auto-generated-info strong {
-    color: #155724;
 }
 
 .form-group input,
@@ -414,122 +288,8 @@ body {
 }
 
 /* ===========================
-   Popup Notifications
+   Responsive Design
    =========================== */
-.popup-notification {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    z-index: 10000;
-    max-width: 400px;
-    min-width: 300px;
-    animation: slideIn 0.3s ease-out;
-}
-
-.popup-content {
-    display: flex;
-    align-items: center;
-    padding: 15px 20px;
-    border-radius: 8px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-    backdrop-filter: blur(10px);
-    position: relative;
-}
-
-.popup-notification.success .popup-content {
-    background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-    color: white;
-    border-left: 4px solid #1e7e34;
-}
-
-.popup-notification.error .popup-content {
-    background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%);
-    color: white;
-    border-left: 4px solid #bd2130;
-}
-
-.popup-icon {
-    font-size: 24px;
-    font-weight: bold;
-    margin-right: 15px;
-    min-width: 30px;
-    text-align: center;
-}
-
-.popup-message {
-    flex: 1;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.4;
-}
-
-.popup-close {
-    background: rgba(255, 255, 255, 0.2);
-    border: none;
-    color: white;
-    font-size: 18px;
-    font-weight: bold;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-left: 10px;
-    transition: all 0.2s ease;
-}
-
-.popup-close:hover {
-    background: rgba(255, 255, 255, 0.3);
-    transform: scale(1.1);
-}
-
-@keyframes slideIn {
-    from {
-        transform: translateX(100%);
-        opacity: 0;
-    }
-    to {
-        transform: translateX(0);
-        opacity: 1;
-    }
-}
-
-@keyframes slideOut {
-    from {
-        transform: translateX(0);
-        opacity: 1;
-    }
-    to {
-        transform: translateX(100%);
-        opacity: 0;
-    }
-}
-
-/* Mobile responsive */
-@media (max-width: 768px) {
-    .popup-notification {
-        top: 10px;
-        right: 10px;
-        left: 10px;
-        max-width: none;
-        min-width: auto;
-    }
-    
-    .popup-content {
-        padding: 12px 15px;
-    }
-    
-    .popup-message {
-        font-size: 13px;
-    }
-    
-    .popup-icon {
-        font-size: 20px;
-        margin-right: 10px;
-    }
-}
 @media (max-width: 1024px) {
     .main-content {
         grid-template-columns: 1fr;
@@ -538,26 +298,6 @@ body {
 }
 
 @media (max-width: 768px) {
-    .header-content {
-        flex-direction: column;
-        text-align: center;
-        gap: 20px;
-    }
-    
-    .logo-placeholder {
-        width: 60px;
-        height: 60px;
-    }
-    
-    .logo {
-        width: 45px;
-        height: 45px;
-    }
-    
-    .logo-fallback {
-        font-size: 2rem;
-    }
-    
     .header-content h1 {
         font-size: 1.8rem;
     }
@@ -601,24 +341,6 @@ body {
 
     .header {
         padding: 25px 0;
-    }
-    
-    .header-content {
-        gap: 15px;
-    }
-    
-    .logo-placeholder {
-        width: 50px;
-        height: 50px;
-    }
-    
-    .logo {
-        width: 35px;
-        height: 35px;
-    }
-    
-    .logo-fallback {
-        font-size: 1.5rem;
     }
 
     .header-content h1 {
